@@ -23,4 +23,6 @@ data class Parcel(
     val events: List<TrackingEvent> = emptyList(),
     val lastChecked: Long? = null, // epoch millis of last attempt; null = never checked
     val lastError: String? = null,
+    /** Archived parcels are listed last, dimmed, and no longer refreshed. */
+    val archived: Boolean = false,
 )

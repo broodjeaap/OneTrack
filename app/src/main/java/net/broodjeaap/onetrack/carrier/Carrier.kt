@@ -1,5 +1,6 @@
 package net.broodjeaap.onetrack.carrier
 
+import androidx.compose.ui.graphics.Color
 import net.broodjeaap.onetrack.data.ParcelStatus
 import net.broodjeaap.onetrack.data.TrackingEvent
 import net.broodjeaap.onetrack.web.WebCapture
@@ -19,6 +20,9 @@ interface Carrier {
     val id: String
     val displayName: String
     val needsPostcode: Boolean
+
+    /** Used for the stripe on carrier and parcel cards and the carrier name. */
+    val brandColor: Color
 
     /** Page the user logs in on (in an in-app WebView); null = no account support. */
     val accountUrl: String? get() = null

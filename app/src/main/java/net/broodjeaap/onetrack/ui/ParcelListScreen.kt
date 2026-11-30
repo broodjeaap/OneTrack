@@ -1,5 +1,6 @@
 package net.broodjeaap.onetrack.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -8,13 +9,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -30,12 +33,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import net.broodjeaap.onetrack.OneTrackApp
+import net.broodjeaap.onetrack.R
 import net.broodjeaap.onetrack.carrier.Carrier
 import net.broodjeaap.onetrack.data.Parcel
+import net.broodjeaap.onetrack.data.ParcelStatus
 import net.broodjeaap.onetrack.refresh.MANUAL_WORK
 import net.broodjeaap.onetrack.refresh.refreshNow
 import net.broodjeaap.onetrack.refresh.workActive
@@ -64,6 +77,7 @@ private fun formatTimestamp(iso: String): String = try {
 @Composable
 fun ParcelListScreen(app: OneTrackApp, onOpenCarriers: () -> Unit) {
     val parcels by app.repository.parcels.collectAsState(initial = emptyList())
+    val sorted = remember(parcels) { parcels.sortedBy { it.archived } } // stable: archived last, order kept
     val refreshing by remember { workActive(app, MANUAL_WORK) }.collectAsState(initial = false)
     val scope = rememberCoroutineScope()
     var showAdd by rememberSaveable { mutableStateOf(false) }
@@ -89,14 +103,16 @@ fun ParcelListScreen(app: OneTrackApp, onOpenCarriers: () -> Unit) {
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (parcels.isEmpty()) {
+                if (sorted.isEmpty()) {
                     item { Text("No parcels yet. Tap Add parcel.") }
                 } else {
-                    items(parcels, key = { it.id }) { parcel ->
+                    items(sorted, key = { it.id }) { parcel ->
                         ParcelCard(
                             parcel = parcel,
-                            carrierName = app.carriers.byId(parcel.carrierId)?.displayName ?: parcel.carrierId,
+                            carrier = app.carriers.byId(parcel.carrierId),
+                            onArchive = { archived -> scope.launch { app.repository.update(parcel.id) { it.copy(archived = archived) } } },
                             onDelete = { scope.launch { app.repository.remove(parcel.id) } },
+                            modifier = Modifier.animateItem(),
                         )
                     }
                 }
@@ -120,30 +136,77 @@ fun ParcelListScreen(app: OneTrackApp, onOpenCarriers: () -> Unit) {
 }
 
 @Composable
-private fun ParcelCard(parcel: Parcel, carrierName: String, onDelete: () -> Unit) {
+private fun ParcelCard(
+    parcel: Parcel,
+    carrier: Carrier?,
+    onArchive: (Boolean) -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var expanded by rememberSaveable(parcel.id) { mutableStateOf(false) }
-    Card(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(parcel.label ?: parcel.trackingCode, style = MaterialTheme.typography.titleMedium)
-            Text("$carrierName · ${parcel.trackingCode}", style = MaterialTheme.typography.bodySmall)
-            (parcel.statusText ?: if (parcel.lastChecked == null) "Not checked yet" else null)?.let { Text(it) }
-            parcel.etaStart?.let { start ->
-                Text("Expected: " + formatTimestamp(start) + (parcel.etaEnd?.let { " – " + formatTimestamp(it) } ?: ""))
+    val brandColor = carrier?.brandColor ?: MaterialTheme.colorScheme.outline
+    BrandedCard(
+        color = brandColor,
+        onClick = { expanded = !expanded },
+        modifier = modifier.alpha(if (parcel.archived) 0.5f else 1f).animateContentSize(),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(parcel.trackingCode, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = brandColor, fontWeight = FontWeight.Medium)) {
+                            append(carrier?.displayName ?: parcel.carrierId)
+                        }
+                        parcel.label?.let { append(" · $it") }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
-            parcel.lastError?.let {
-                Text("Last check failed: $it", color = MaterialTheme.colorScheme.error)
-            }
-            if (expanded) {
-                parcel.events.forEach { event ->
-                    Column(Modifier.padding(top = 4.dp)) {
-                        Text(formatTimestamp(event.timestamp), style = MaterialTheme.typography.labelSmall)
-                        Text(event.description)
+            StatusIcon(parcel)
+        }
+        if (expanded) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    (parcel.statusText ?: if (parcel.lastChecked == null) "Not checked yet" else null)?.let { Text(it) }
+                    parcel.etaStart?.let { start ->
+                        Text("Expected: " + formatTimestamp(start) + (parcel.etaEnd?.let { " – " + formatTimestamp(it) } ?: ""))
+                    }
+                    parcel.lastError?.let {
+                        Text("Last check failed: $it", color = MaterialTheme.colorScheme.error)
                     }
                 }
-                TextButton(onClick = onDelete) { Text("Delete") }
+                if (parcel.archived) TextButton(onClick = { onArchive(false) }) { Text("Restore") }
+                IconButton(onClick = { if (parcel.archived) onDelete() else onArchive(true) }) {
+                    Icon(
+                        painterResource(R.drawable.ic_delete),
+                        contentDescription = if (parcel.archived) "Delete" else "Archive",
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
         }
     }
+}
+
+private val deliveredGreen = Color(0xFF2E7D32)
+
+@Composable
+private fun StatusIcon(parcel: Parcel) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val active = MaterialTheme.colorScheme.primary
+    val (icon, description, tint) = if (parcel.lastError != null && parcel.status == ParcelStatus.UNKNOWN) {
+        Triple(R.drawable.ic_status_error, "Check failed", MaterialTheme.colorScheme.error)
+    } else {
+        when (parcel.status) {
+            ParcelStatus.UNKNOWN -> Triple(R.drawable.ic_status_unknown, "Status unknown", muted)
+            ParcelStatus.PRE_TRANSIT -> Triple(R.drawable.ic_status_pending, "Not yet with carrier", muted)
+            ParcelStatus.IN_TRANSIT -> Triple(R.drawable.ic_status_transit, "In transit", active)
+            ParcelStatus.OUT_FOR_DELIVERY -> Triple(R.drawable.ic_status_out_for_delivery, "Out for delivery", active)
+            ParcelStatus.DELIVERED -> Triple(R.drawable.ic_status_delivered, "Delivered", deliveredGreen)
+        }
+    }
+    Icon(painterResource(icon), contentDescription = description, tint = tint)
 }
 
 private val postcodeRegex = Regex("""\d{4}\s?[A-Za-z]{2}""")

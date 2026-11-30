@@ -1,6 +1,7 @@
 package net.broodjeaap.onetrack.carrier
 
 import android.util.Log
+import androidx.compose.ui.graphics.Color
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -104,6 +105,7 @@ class PostNlCarrier(private val webCapture: WebCapture) : Carrier {
     override val id = "postnl"
     override val displayName = "PostNL"
     override val needsPostcode = true
+    override val brandColor = Color(0xFFED7000) // --postnl-dark-orange on postnl.nl
 
     override val accountUrl = "https://jouw.postnl.nl/account/nl-NL/mijn-pakketten"
 

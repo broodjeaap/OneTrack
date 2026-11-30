@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -94,24 +93,22 @@ fun CarriersScreen(app: OneTrackApp, onBack: () -> Unit, onLogin: (Carrier) -> U
 
 @Composable
 private fun CarrierCard(carrier: Carrier, state: AccountState, checking: Boolean, onLogin: () -> Unit, onLogout: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(carrier.displayName, style = MaterialTheme.typography.titleMedium)
-            if (carrier.accountUrl == null) {
-                Text("Tracking only, no account support", style = MaterialTheme.typography.bodySmall)
-                return@Column
-            }
-            when {
-                checking -> Text("Checking…")
-                !state.connected -> Text("Not logged in")
-                state.lastError == null -> Text("Logged in")
-            }
-            state.lastSync?.let { Text("Last check: ${formatMillis(it)}", style = MaterialTheme.typography.bodySmall) }
-            state.lastError?.let { Text("Last check failed: $it", color = MaterialTheme.colorScheme.error) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onLogin) { Text(if (state.connected) "Open account" else "Log in") }
-                if (state.connected) TextButton(onClick = onLogout) { Text("Log out") }
-            }
+    BrandedCard(carrier.brandColor) {
+        Text(carrier.displayName, style = MaterialTheme.typography.titleMedium, color = carrier.brandColor)
+        if (carrier.accountUrl == null) {
+            Text("Tracking only, no account support", style = MaterialTheme.typography.bodySmall)
+            return@BrandedCard
+        }
+        when {
+            checking -> Text("Checking…")
+            !state.connected -> Text("Not logged in")
+            state.lastError == null -> Text("Logged in")
+        }
+        state.lastSync?.let { Text("Last check: ${formatMillis(it)}", style = MaterialTheme.typography.bodySmall) }
+        state.lastError?.let { Text("Last check failed: $it", color = MaterialTheme.colorScheme.error) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onLogin) { Text(if (state.connected) "Open account" else "Log in") }
+            if (state.connected) TextButton(onClick = onLogout) { Text("Log out") }
         }
     }
 }

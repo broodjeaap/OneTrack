@@ -81,7 +81,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     override suspend fun doWork(): Result {
         val app = applicationContext as OneTrackApp
         val repository = app.repository
-        for (parcel in repository.parcels.first().filter { it.status != ParcelStatus.DELIVERED }) {
+        for (parcel in repository.parcels.first().filter { !it.archived && it.status != ParcelStatus.DELIVERED }) {
             val now = System.currentTimeMillis()
             val carrier = app.carriers.byId(parcel.carrierId)
             if (carrier == null) {
