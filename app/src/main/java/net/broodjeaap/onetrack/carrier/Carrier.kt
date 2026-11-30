@@ -35,7 +35,7 @@ interface Carrier {
 }
 
 class Carriers(webCapture: WebCapture) {
-    val all: List<Carrier> = listOf(PostNlCarrier(webCapture))
+    val all: List<Carrier> = listOf(PostNlCarrier(webCapture), DhlCarrier(webCapture))
 
     fun byId(id: String): Carrier? = all.firstOrNull { it.id == id }
 }

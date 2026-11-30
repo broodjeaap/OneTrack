@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 import net.broodjeaap.onetrack.data.ParcelStatus
 import net.broodjeaap.onetrack.data.TrackingEvent
 import net.broodjeaap.onetrack.web.WebCapture
+import net.broodjeaap.onetrack.web.Wanted
 
 @Serializable
 internal data class PostNlResponse(val colli: Map<String, PostNlCollo> = emptyMap())
@@ -112,10 +113,10 @@ class PostNlCarrier(private val webCapture: WebCapture) : Carrier {
     override suspend fun track(trackingCode: String, postcode: String?): TrackUpdate {
         requireNotNull(postcode) { "PostNL needs a postcode" }
         // shortcut: destination country fixed to NL; add a country field when a non-NL parcel shows up.
-        val body = webCapture.capture(
+        val (body) = webCapture.capture(
             pageUrl = "https://jouw.postnl.nl/track-and-trace/$trackingCode-NL-$postcode",
             origin = ORIGIN,
-            responseUrl = Regex("""/api/trackAndTrace/[^/?]+\?"""),
+            wanted = listOf(Wanted(Regex("""/api/trackAndTrace/[^/?]+\?"""))),
         )
         return try {
             parsePostNl(body, trackingCode)
@@ -126,11 +127,11 @@ class PostNlCarrier(private val webCapture: WebCapture) : Carrier {
     }
 
     override suspend fun fetchAccountParcels(): List<AccountParcel> {
-        val body = webCapture.capture(
+        val (body) = webCapture.capture(
             pageUrl = accountUrl,
             origin = ORIGIN,
-            responseUrl = Regex("""/account/api/graphql"""),
-            accept = { "\"trackedShipments\"" in it }, // the page sends several GraphQL queries
+            // The page sends several GraphQL queries to the same URL.
+            wanted = listOf(Wanted(Regex("""/account/api/graphql""")) { "\"trackedShipments\"" in it }),
             // Only the login server's page itself: logged-in loads also pass through /triggerlogin briefly.
             loggedOutUrl = Regex("""^https://login\.postnl\.nl/"""),
             timeoutMillis = 45_000,
