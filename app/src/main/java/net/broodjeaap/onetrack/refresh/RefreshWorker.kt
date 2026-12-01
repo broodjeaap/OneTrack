@@ -97,6 +97,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                         etaStart = u.etaStart,
                         etaEnd = u.etaEnd,
                         events = u.events,
+                        via = u.via,
                         lastChecked = now,
                         lastError = null,
                     )

@@ -11,6 +11,8 @@ data class TrackUpdate(
     val etaStart: String?,
     val etaEnd: String?,
     val events: List<TrackingEvent>,
+    /** Who actually delivers, when that is not the carrier itself (e.g. "PostNL · 3SABC" for an Amazon order). */
+    val via: String? = null,
 )
 
 /** A parcel on its way to the logged-in user, as listed by the carrier's account page. */
@@ -35,7 +37,9 @@ interface Carrier {
 }
 
 class Carriers(webCapture: WebCapture) {
-    val all: List<Carrier> = listOf(PostNlCarrier(webCapture), DhlCarrier(webCapture))
+    private val postNl = PostNlCarrier(webCapture)
+    private val dhl = DhlCarrier(webCapture)
+    val all: List<Carrier> = listOf(postNl, dhl, AmazonCarrier(webCapture, handoff = listOf(postNl, dhl)))
 
     fun byId(id: String): Carrier? = all.firstOrNull { it.id == id }
 }

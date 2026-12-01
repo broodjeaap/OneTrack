@@ -21,6 +21,7 @@ data class Parcel(
     val etaStart: String? = null, // raw ISO
     val etaEnd: String? = null, // raw ISO
     val events: List<TrackingEvent> = emptyList(),
+    val via: String? = null, // see TrackUpdate.via
     val lastChecked: Long? = null, // epoch millis of last attempt; null = never checked
     val lastError: String? = null,
     /** Archived parcels are listed last, dimmed, and no longer refreshed. */

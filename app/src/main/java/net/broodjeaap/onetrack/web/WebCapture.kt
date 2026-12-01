@@ -38,18 +38,51 @@ class WebCapture(private val context: Context) {
         }
     }
 
+    /**
+     * For server-rendered pages: loads [pageUrl] and returns the JSON value of [script] once a page has
+     * finished loading. [script] evaluates to null on pages it does not recognize (e.g. interstitials).
+     */
+    suspend fun extract(pageUrl: String, script: String, loggedOutUrl: Regex? = null, timeoutMillis: Long = 30_000): String =
+        mutex.withLock {
+            withContext(Dispatchers.Main) {
+                withTimeout(timeoutMillis) {
+                    val webView = newWebView()
+                    try {
+                        webView.settings.blockNetworkImage = true // only the markup is read
+                        val result = CompletableDeferred<String>()
+                        webView.webViewClient = object : WebViewClient() {
+                            override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                                if (loggedOutUrl?.containsMatchIn(url) == true) result.completeExceptionally(NotLoggedInException())
+                            }
+
+                            override fun onPageFinished(view: WebView, url: String) {
+                                view.evaluateJavascript(script) { if (it != null && it != "null") result.complete(it) }
+                            }
+                        }
+                        webView.loadUrl(pageUrl)
+                        result.await()
+                    } finally {
+                        webView.stopLoading()
+                        webView.destroy()
+                    }
+                }
+            }
+        }
+
+    private fun newWebView() = WebView(context).apply {
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        layout(0, 0, 1080, 2400) // give the SPA a real viewport while unattached
+    }
+
     private suspend fun captureOnMain(pageUrl: String, origin: String, wanted: List<Wanted>, loggedOutUrl: Regex?): List<String> {
         check(
             WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) &&
                 WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
         ) { "System WebView too old" }
 
-        val webView = WebView(context)
+        val webView = newWebView()
         try {
-            webView.settings.javaScriptEnabled = true
-            webView.settings.domStorageEnabled = true
-            webView.layout(0, 0, 1080, 2400) // give the SPA a real viewport while unattached
-
             val bodies = arrayOfNulls<String>(wanted.size)
             val result = CompletableDeferred<List<String>>()
             // Without a client, redirects would be handed to the system browser.

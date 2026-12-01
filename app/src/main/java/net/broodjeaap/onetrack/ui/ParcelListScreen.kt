@@ -152,7 +152,8 @@ private fun ParcelCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(parcel.trackingCode, style = MaterialTheme.typography.titleMedium)
+                // Amazon codes are "<orderId>/<itemId>"; the item id means nothing to the user.
+                Text(parcel.trackingCode.substringBefore('/'), style = MaterialTheme.typography.titleMedium)
                 Text(
                     buildAnnotatedString {
                         withStyle(SpanStyle(color = brandColor, fontWeight = FontWeight.Medium)) {
@@ -169,6 +170,7 @@ private fun ParcelCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     (parcel.statusText ?: if (parcel.lastChecked == null) "Not checked yet" else null)?.let { Text(it) }
+                    parcel.via?.let { Text("Delivered by $it", style = MaterialTheme.typography.bodySmall) }
                     parcel.etaStart?.let { start ->
                         Text("Expected: " + formatTimestamp(start) + (parcel.etaEnd?.let { " – " + formatTimestamp(it) } ?: ""))
                     }
