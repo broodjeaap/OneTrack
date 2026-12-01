@@ -2,6 +2,7 @@ package net.broodjeaap.onetrack.carrier
 
 import net.broodjeaap.onetrack.data.ParcelStatus
 import net.broodjeaap.onetrack.data.TrackingEvent
+import net.broodjeaap.onetrack.data.TrackingId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -30,9 +31,7 @@ class AmazonParserTest {
             ),
             a.update.events,
         )
-        assertEquals("FedEx · 385035051036", a.update.via)
-        assertEquals("FedEx", a.deliveredBy)
-        assertEquals("385035051036", a.trackingId)
+        assertEquals(TrackingId("FedEx", "385035051036"), a.link)
         assertEquals("2905NJ", a.postcode)
     }
 
@@ -45,13 +44,12 @@ class AmazonParserTest {
         )
         assertEquals(ParcelStatus.PRE_TRANSIT, a.update.status)
         assertEquals("Arriving Friday", a.update.statusText)
-        assertNull(a.trackingId)
-        assertNull(a.update.via)
+        assertNull(a.link)
     }
 
     @Test
-    fun amazonOwnDeliveryHasNoVia() {
-        assertNull(parseAmazon(fedEx.replace("Delivery By FedEx", "Delivery by Amazon"), today).update.via)
+    fun amazonOwnDeliveryHasNoLink() {
+        assertNull(parseAmazon(fedEx.replace("Delivery By FedEx", "Delivery by Amazon"), today).link)
     }
 
     @Test

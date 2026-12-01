@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import net.broodjeaap.onetrack.data.ParcelStatus
 import net.broodjeaap.onetrack.data.TrackingEvent
+import net.broodjeaap.onetrack.data.TrackingId
 import net.broodjeaap.onetrack.web.WebCapture
 import java.time.LocalDate
 import java.time.LocalTime
@@ -48,8 +49,8 @@ internal data class AmazonEvent(val date: String? = null, val time: String? = nu
 @Serializable
 internal data class AmazonOrderTile(val href: String? = null, val title: String? = null, val status: String? = null)
 
-/** The tracker page as Amazon shows it, plus who delivers, for handing off to that carrier. */
-internal class AmazonTracking(val update: TrackUpdate, val deliveredBy: String?, val trackingId: String?, val postcode: String?)
+/** The tracker page as Amazon shows it, plus [link]: the delivering carrier's code, unless Amazon delivers itself. */
+internal class AmazonTracking(val update: TrackUpdate, val link: TrackingId?, val postcode: String?)
 
 private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
@@ -90,7 +91,7 @@ internal fun parseAmazon(body: String, today: LocalDate): AmazonTracking {
         else -> ParcelStatus.IN_TRANSIT
     }
     val deliveredBy = page.carrier?.replace(Regex("^Delivery by ", RegexOption.IGNORE_CASE), "")
-    val trackingId = state.trackingId?.ifBlank { null }
+    val trackingId = state.trackingId?.ifBlank { null }?.uppercase()
     return AmazonTracking(
         update = TrackUpdate(
             status = status,
@@ -98,10 +99,9 @@ internal fun parseAmazon(body: String, today: LocalDate): AmazonTracking {
             etaStart = null, // only a relative "Arriving Friday", shown as the status text
             etaEnd = null,
             events = events,
-            via = if (deliveredBy == null || deliveredBy.equals("Amazon", ignoreCase = true)) null else "$deliveredBy · $trackingId",
         ),
-        deliveredBy = deliveredBy,
-        trackingId = trackingId,
+        // Carrier name for now; track() swaps in the app's carrier id when it supports that carrier.
+        link = if (deliveredBy == null || trackingId == null || deliveredBy.equals("Amazon", ignoreCase = true)) null else TrackingId(deliveredBy, trackingId),
         postcode = page.address?.let { nlPostcode.find(it) }?.let { it.groupValues[1] + it.groupValues[2] },
     )
 }
@@ -145,18 +145,19 @@ class AmazonCarrier(private val webCapture: WebCapture, private val handoff: Lis
             Log.w("OneTrack", "Amazon body: ${body.take(2000)}")
             throw e
         }
-        val code = amazon.trackingId ?: return amazon.update
-        val target = handoff.firstOrNull { amazon.deliveredBy?.startsWith(it.displayName, ignoreCase = true) == true }
-        if (target == null || (target.needsPostcode && amazon.postcode == null)) return amazon.update
+        val link = amazon.link ?: return amazon.update
+        val target = handoff.firstOrNull { link.carrierId.startsWith(it.displayName, ignoreCase = true) }
+        val linked = amazon.update.copy(otherIds = listOf(TrackingId(target?.id ?: link.carrierId, link.code)))
+        if (target == null || (target.needsPostcode && amazon.postcode == null)) return linked
         return try {
-            target.track(code, amazon.postcode).copy(via = "${target.displayName} · $code")
+            target.track(link.code, amazon.postcode).copy(otherIds = linked.otherIds)
         } catch (e: TimeoutCancellationException) { // before CancellationException: it is one
-            amazon.update
+            linked
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w("OneTrack", "Amazon hand-off to ${target.displayName} failed", e)
-            amazon.update
+            linked
         }
     }
 

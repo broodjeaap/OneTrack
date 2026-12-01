@@ -97,7 +97,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                         etaStart = u.etaStart,
                         etaEnd = u.etaEnd,
                         events = u.events,
-                        via = u.via,
+                        otherIds = (it.otherIds + u.otherIds).distinct(), // kept, so a re-import stays recognized
                         lastChecked = now,
                         lastError = null,
                     )

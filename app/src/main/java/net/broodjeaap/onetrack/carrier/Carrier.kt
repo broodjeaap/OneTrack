@@ -3,6 +3,7 @@ package net.broodjeaap.onetrack.carrier
 import androidx.compose.ui.graphics.Color
 import net.broodjeaap.onetrack.data.ParcelStatus
 import net.broodjeaap.onetrack.data.TrackingEvent
+import net.broodjeaap.onetrack.data.TrackingId
 import net.broodjeaap.onetrack.web.WebCapture
 
 data class TrackUpdate(
@@ -11,8 +12,8 @@ data class TrackUpdate(
     val etaStart: String?,
     val etaEnd: String?,
     val events: List<TrackingEvent>,
-    /** Who actually delivers, when that is not the carrier itself (e.g. "PostNL · 3SABC" for an Amazon order). */
-    val via: String? = null,
+    /** Codes of other carriers for the same parcel (e.g. the PostNL code of an Amazon order); kept on the parcel. */
+    val otherIds: List<TrackingId> = emptyList(),
 )
 
 /** A parcel on its way to the logged-in user, as listed by the carrier's account page. */

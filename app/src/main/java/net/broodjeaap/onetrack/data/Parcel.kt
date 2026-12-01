@@ -9,6 +9,13 @@ enum class ParcelStatus { UNKNOWN, PRE_TRANSIT, IN_TRANSIT, OUT_FOR_DELIVERY, DE
 @Serializable
 data class TrackingEvent(val timestamp: String, val description: String)
 
+/**
+ * The same parcel as known by another carrier, e.g. the PostNL code of an Amazon order.
+ * [carrierId] is an app carrier id when the app supports that carrier, else the carrier's name (e.g. "FedEx").
+ */
+@Serializable
+data class TrackingId(val carrierId: String, val code: String)
+
 @Serializable
 data class Parcel(
     val id: String,
@@ -21,9 +28,13 @@ data class Parcel(
     val etaStart: String? = null, // raw ISO
     val etaEnd: String? = null, // raw ISO
     val events: List<TrackingEvent> = emptyList(),
-    val via: String? = null, // see TrackUpdate.via
+    /** Other codes this parcel goes by; a parcel with one of them is the same parcel (see [ParcelRepository.add]). */
+    val otherIds: List<TrackingId> = emptyList(),
     val lastChecked: Long? = null, // epoch millis of last attempt; null = never checked
     val lastError: String? = null,
     /** Archived parcels are listed last, dimmed, and no longer refreshed. */
     val archived: Boolean = false,
-)
+) {
+    fun matches(carrierId: String, code: String): Boolean =
+        (this.carrierId == carrierId && trackingCode == code) || TrackingId(carrierId, code) in otherIds
+}

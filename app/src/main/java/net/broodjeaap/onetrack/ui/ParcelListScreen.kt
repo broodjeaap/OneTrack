@@ -110,6 +110,7 @@ fun ParcelListScreen(app: OneTrackApp, onOpenCarriers: () -> Unit) {
                         ParcelCard(
                             parcel = parcel,
                             carrier = app.carriers.byId(parcel.carrierId),
+                            otherIds = parcel.otherIds.map { "${app.carriers.byId(it.carrierId)?.displayName ?: it.carrierId} · ${it.code}" },
                             onArchive = { archived -> scope.launch { app.repository.update(parcel.id) { it.copy(archived = archived) } } },
                             onDelete = { scope.launch { app.repository.remove(parcel.id) } },
                             modifier = Modifier.animateItem(),
@@ -139,6 +140,7 @@ fun ParcelListScreen(app: OneTrackApp, onOpenCarriers: () -> Unit) {
 private fun ParcelCard(
     parcel: Parcel,
     carrier: Carrier?,
+    otherIds: List<String>,
     onArchive: (Boolean) -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -170,7 +172,7 @@ private fun ParcelCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     (parcel.statusText ?: if (parcel.lastChecked == null) "Not checked yet" else null)?.let { Text(it) }
-                    parcel.via?.let { Text("Delivered by $it", style = MaterialTheme.typography.bodySmall) }
+                    otherIds.forEach { Text("Delivered by $it", style = MaterialTheme.typography.bodySmall) }
                     parcel.etaStart?.let { start ->
                         Text("Expected: " + formatTimestamp(start) + (parcel.etaEnd?.let { " – " + formatTimestamp(it) } ?: ""))
                     }
