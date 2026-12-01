@@ -17,6 +17,18 @@ class ParcelRepositoryTest {
     }
 
     @Test
+    fun bolItemsInOneBoxBecomeOneParcel() {
+        val box = listOf(TrackingId("postnl", "3SABC"))
+        val astra = Parcel(id = "1", carrierId = "bol", trackingCode = "C0/1", label = "Astra 4", otherIds = box)
+        val bobbi = Parcel(id = "2", carrierId = "bol", trackingCode = "C0/2", label = "Bobbi")
+        val merged = listOf(postNl, astra, bobbi).updateAndMerge("2") { it.copy(otherIds = box) }
+        assertEquals(1, merged.size)
+        assertEquals("Bobbi + Astra 4", merged[0].label) // PostNL's sender label is not added
+        assertTrue(merged[0].matches("bol", "C0/1")) // re-importing the folded item finds this parcel
+        assertTrue(merged[0].matches("postnl", "3SABC"))
+    }
+
+    @Test
     fun updateWithoutLinksKeepsEverything() {
         assertEquals(listOf(postNl, amazon.copy(label = "x")), listOf(postNl, amazon).updateAndMerge("a") { it.copy(label = "x") })
     }

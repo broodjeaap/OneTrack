@@ -110,7 +110,8 @@ fun ParcelListScreen(app: OneTrackApp, onOpenCarriers: () -> Unit) {
                         ParcelCard(
                             parcel = parcel,
                             carrier = app.carriers.byId(parcel.carrierId),
-                            otherIds = parcel.otherIds.map { "${app.carriers.byId(it.carrierId)?.displayName ?: it.carrierId} · ${it.code}" },
+                            otherIds = parcel.otherIds.filter { it.carrierId != parcel.carrierId } // same-shop items merged in
+                                .map { "${app.carriers.byId(it.carrierId)?.displayName ?: it.carrierId} · ${it.code}" },
                             onArchive = { archived -> scope.launch { app.repository.update(parcel.id) { it.copy(archived = archived) } } },
                             onDelete = { scope.launch { app.repository.remove(parcel.id) } },
                             modifier = Modifier.animateItem(),

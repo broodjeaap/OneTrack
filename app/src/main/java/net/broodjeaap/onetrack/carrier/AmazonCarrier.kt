@@ -2,8 +2,6 @@ package net.broodjeaap.onetrack.carrier
 
 import android.util.Log
 import androidx.compose.ui.graphics.Color
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import net.broodjeaap.onetrack.data.ParcelStatus
@@ -49,9 +47,6 @@ internal data class AmazonEvent(val date: String? = null, val time: String? = nu
 @Serializable
 internal data class AmazonOrderTile(val href: String? = null, val title: String? = null, val status: String? = null)
 
-/** The tracker page as Amazon shows it, plus [link]: the delivering carrier's code, unless Amazon delivers itself. */
-internal class AmazonTracking(val update: TrackUpdate, val link: TrackingId?, val postcode: String?)
-
 private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
 private val dayMonth = DateTimeFormatterBuilder().appendPattern("d MMMM").parseDefaulting(ChronoField.YEAR, 2000).toFormatter(Locale.ENGLISH)
@@ -68,7 +63,7 @@ internal fun amazonTimestamp(date: String, time: String?, today: LocalDate): Str
     listOfNotNull(date, time).joinToString(" ")
 }
 
-internal fun parseAmazon(body: String, today: LocalDate): AmazonTracking {
+internal fun parseAmazon(body: String, today: LocalDate): ShopTracking {
     val page = try {
         json.decodeFromString<AmazonTracker?>(body)
     } catch (e: IllegalArgumentException) { // includes SerializationException
@@ -92,7 +87,7 @@ internal fun parseAmazon(body: String, today: LocalDate): AmazonTracking {
     }
     val deliveredBy = page.carrier?.replace(Regex("^Delivery by ", RegexOption.IGNORE_CASE), "")
     val trackingId = state.trackingId?.ifBlank { null }?.uppercase()
-    return AmazonTracking(
+    return ShopTracking(
         update = TrackUpdate(
             status = status,
             statusText = state.promise?.promiseMessage ?: events.firstOrNull()?.description ?: "Unknown",
@@ -145,20 +140,7 @@ class AmazonCarrier(private val webCapture: WebCapture, private val handoff: Lis
             Log.w("OneTrack", "Amazon body: ${body.take(2000)}")
             throw e
         }
-        val link = amazon.link ?: return amazon.update
-        val target = handoff.firstOrNull { link.carrierId.startsWith(it.displayName, ignoreCase = true) }
-        val linked = amazon.update.copy(otherIds = listOf(TrackingId(target?.id ?: link.carrierId, link.code)))
-        if (target == null || (target.needsPostcode && amazon.postcode == null)) return linked
-        return try {
-            target.track(link.code, amazon.postcode).copy(otherIds = linked.otherIds)
-        } catch (e: TimeoutCancellationException) { // before CancellationException: it is one
-            linked
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w("OneTrack", "Amazon hand-off to ${target.displayName} failed", e)
-            linked
-        }
+        return amazon.handOff(handoff)
     }
 
     override suspend fun fetchAccountParcels(): List<AccountParcel> {

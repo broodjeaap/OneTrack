@@ -48,11 +48,20 @@ class ParcelRepository(context: Context) {
 }
 
 /**
- * Applies [transform] to parcel [id]. Parcels it now also goes by (its [Parcel.otherIds]) are the same
- * parcel tracked twice, e.g. a PostNL import of an Amazon order: those are dropped in favor of [id].
+ * Applies [transform] to parcel [id]. Parcels it now also goes by (its [Parcel.otherIds]) are the same parcel
+ * tracked twice, e.g. a PostNL import of an Amazon order, or two bol items in one box: those are folded into [id].
  */
 internal fun List<Parcel>.updateAndMerge(id: String, transform: (Parcel) -> Parcel): List<Parcel> {
     val updated = map { if (it.id == id) transform(it) else it }
     val owner = updated.firstOrNull { it.id == id } ?: return updated
-    return updated.filter { it.id == id || owner.otherIds.none { o -> it.matches(o.carrierId, o.code) } }
+    val (dupes, rest) = updated.partition { it.id != id && owner.otherIds.any { o -> it.matches(o.carrierId, o.code) } }
+    if (dupes.isEmpty()) return updated
+    val merged = owner.copy(
+        // The duplicates' own codes too, so importing them again finds this parcel.
+        otherIds = (owner.otherIds + dupes.flatMap { it.otherIds + TrackingId(it.carrierId, it.trackingCode) }).distinct(),
+        // Items of the same shop share the box; a carrier's label (the sender) adds nothing.
+        label = (listOf(owner.label) + dupes.filter { it.carrierId == owner.carrierId }.map { it.label })
+            .filterNotNull().distinct().joinToString(" + ").ifEmpty { null },
+    )
+    return rest.map { if (it.id == id) merged else it }
 }
