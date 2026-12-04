@@ -23,6 +23,8 @@ data class Parcel(
     val trackingCode: String,
     val postcode: String? = null,
     val label: String? = null,
+    /** Names of the other shop items packed in the same box (see [updateAndMerge]); [label] is the first. */
+    val moreItems: List<String> = emptyList(),
     val status: ParcelStatus = ParcelStatus.UNKNOWN,
     val statusText: String? = null,
     val etaStart: String? = null, // raw ISO

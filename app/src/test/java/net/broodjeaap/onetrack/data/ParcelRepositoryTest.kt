@@ -23,7 +23,8 @@ class ParcelRepositoryTest {
         val bobbi = Parcel(id = "2", carrierId = "bol", trackingCode = "C0/2", label = "Bobbi")
         val merged = listOf(postNl, astra, bobbi).updateAndMerge("2") { it.copy(otherIds = box) }
         assertEquals(1, merged.size)
-        assertEquals("Bobbi + Astra 4", merged[0].label) // PostNL's sender label is not added
+        assertEquals("Bobbi", merged[0].label)
+        assertEquals(listOf("Astra 4"), merged[0].moreItems) // PostNL's sender label is not added
         assertTrue(merged[0].matches("bol", "C0/1")) // re-importing the folded item finds this parcel
         assertTrue(merged[0].matches("postnl", "3SABC"))
     }

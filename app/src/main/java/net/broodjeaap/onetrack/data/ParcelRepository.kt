@@ -60,8 +60,8 @@ internal fun List<Parcel>.updateAndMerge(id: String, transform: (Parcel) -> Parc
         // The duplicates' own codes too, so importing them again finds this parcel.
         otherIds = (owner.otherIds + dupes.flatMap { it.otherIds + TrackingId(it.carrierId, it.trackingCode) }).distinct(),
         // Items of the same shop share the box; a carrier's label (the sender) adds nothing.
-        label = (listOf(owner.label) + dupes.filter { it.carrierId == owner.carrierId }.map { it.label })
-            .filterNotNull().distinct().joinToString(" + ").ifEmpty { null },
+        moreItems = (owner.moreItems + dupes.filter { it.carrierId == owner.carrierId }.flatMap { listOfNotNull(it.label) + it.moreItems })
+            .distinct().filter { it != owner.label },
     )
     return rest.map { if (it.id == id) merged else it }
 }

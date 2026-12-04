@@ -157,15 +157,19 @@ private fun ParcelCard(
             Column(Modifier.weight(1f)) {
                 // Amazon codes are "<orderId>/<itemId>"; the item id means nothing to the user.
                 Text(parcel.trackingCode.substringBefore('/'), style = MaterialTheme.typography.titleMedium)
+                val items = listOfNotNull(parcel.label) + parcel.moreItems
                 Text(
                     buildAnnotatedString {
                         withStyle(SpanStyle(color = brandColor, fontWeight = FontWeight.Medium)) {
                             append(carrier?.displayName ?: parcel.carrierId)
                         }
-                        parcel.label?.let { append(" · $it") }
+                        if (items.size > 1) append(" · ${items.size} items") else parcel.label?.let { append(" · $it") }
                     },
                     style = MaterialTheme.typography.bodySmall,
                 )
+                if (items.size > 1) {
+                    (if (expanded) items else items.take(1)).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                }
             }
             StatusIcon(parcel)
         }
