@@ -69,6 +69,11 @@ class WebCapture(private val context: Context) {
             }
         }
 
+    /** Loads [url] until a page finished loading: for endpoints that act on the session, like a logout. */
+    suspend fun visit(url: String) {
+        extract(url, "true")
+    }
+
     private fun newWebView() = WebView(context).apply {
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true

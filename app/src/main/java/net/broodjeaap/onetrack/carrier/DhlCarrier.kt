@@ -133,6 +133,7 @@ class DhlCarrier(private val webCapture: WebCapture) : Carrier {
     override val brandColor = Color(0xFFD40511) // DHL red; their yellow is unreadable on light cards
 
     override val accountUrl = "https://my.dhlecommerce.nl/portal/shipments/incoming"
+    override val logoutUrl = "https://my.dhlecommerce.nl/api/user/logout"
 
     override suspend fun track(trackingCode: String, postcode: String?): TrackUpdate {
         requireNotNull(postcode) { "DHL needs a postcode" }

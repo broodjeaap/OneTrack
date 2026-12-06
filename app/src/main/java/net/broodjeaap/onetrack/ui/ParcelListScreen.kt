@@ -213,6 +213,10 @@ private fun StatusIcon(parcel: Parcel) {
             ParcelStatus.IN_TRANSIT -> Triple(R.drawable.ic_status_transit, "In transit", active)
             ParcelStatus.OUT_FOR_DELIVERY -> Triple(R.drawable.ic_status_out_for_delivery, "Out for delivery", active)
             ParcelStatus.DELIVERED -> Triple(R.drawable.ic_status_delivered, "Delivered", deliveredGreen)
+            ParcelStatus.AWAITING_PICKUP -> Triple(R.drawable.ic_status_pickup, "Ready for pickup", active)
+            ParcelStatus.DELIVERY_FAILED -> Triple(R.drawable.ic_status_delivery_failed, "Delivery failed", MaterialTheme.colorScheme.error)
+            ParcelStatus.RETURNED -> Triple(R.drawable.ic_status_returned, "Returned to sender", muted)
+            ParcelStatus.CANCELLED -> Triple(R.drawable.ic_status_cancelled, "Cancelled", muted)
         }
     }
     Icon(painterResource(icon), contentDescription = description, tint = tint)

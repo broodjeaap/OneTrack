@@ -34,7 +34,8 @@ internal fun parseBol(body: String): ShopTracking {
     val code = item.trackText?.let { Regex("""\(([A-Za-z0-9]+)\)""").find(it) }?.groupValues?.get(1)?.uppercase()
     val status = when {
         statusText.startsWith("Bezorgd") -> ParcelStatus.DELIVERED
-        statusText.startsWith("Geannuleerd") -> ParcelStatus.UNKNOWN
+        statusText.startsWith("Geannuleerd") -> ParcelStatus.CANCELLED
+        statusText.startsWith("Retour") -> ParcelStatus.RETURNED
         code != null -> ParcelStatus.IN_TRANSIT
         else -> ParcelStatus.PRE_TRANSIT
     }
@@ -71,6 +72,7 @@ class BolCarrier(private val webCapture: WebCapture, private val handoff: List<C
     override val brandColor = Color(0xFF0000A4) // bol blue
 
     override val accountUrl = "$ORIGIN/nl/nl/account/bestellingen/overzicht/"
+    override val logoutUrl = "https://login.bol.com/logout" // end_session_endpoint of login.bol.com
 
     override suspend fun track(trackingCode: String, postcode: String?): TrackUpdate {
         val order = trackingCode.substringBefore('/')

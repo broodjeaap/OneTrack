@@ -29,6 +29,7 @@ internal data class AmazonTracker(
 @Serializable
 internal data class AmazonState(
     val trackingId: String? = null,
+    val shortStatus: String? = null, // "DELIVERED"
     val promise: AmazonPromise? = null,
     val progressTracker: AmazonProgress? = null,
 )
@@ -63,6 +64,27 @@ internal fun amazonTimestamp(date: String, time: String?, today: LocalDate): Str
     listOfNotNull(date, time).joinToString(" ")
 }
 
+/**
+ * The tracker's milestones run ORDERED, SHIPPED, OUT_FOR_DELIVERY, DELIVERED; [shortStatus] also names detours.
+ * shortcut: only shortStatus DELIVERED seen so far; detours are matched by keyword, add exact names when seen.
+ */
+internal fun amazonStatus(shortStatus: String?, milestone: String?): ParcelStatus {
+    val short = shortStatus.orEmpty()
+    return when {
+        "CANCEL" in short -> ParcelStatus.CANCELLED
+        "RETURN" in short -> ParcelStatus.RETURNED
+        "PICKUP" in short || "PICK_UP" in short -> ParcelStatus.AWAITING_PICKUP
+        "ATTEMPT" in short || "UNDELIVERABLE" in short || "EXCEPTION" in short -> ParcelStatus.DELIVERY_FAILED
+        else -> when (milestone) {
+            null -> ParcelStatus.UNKNOWN
+            "ORDERED" -> ParcelStatus.PRE_TRANSIT
+            "OUT_FOR_DELIVERY" -> ParcelStatus.OUT_FOR_DELIVERY
+            "DELIVERED" -> ParcelStatus.DELIVERED
+            else -> ParcelStatus.IN_TRANSIT // SHIPPED
+        }
+    }
+}
+
 internal fun parseAmazon(body: String, today: LocalDate): ShopTracking {
     val page = try {
         json.decodeFromString<AmazonTracker?>(body)
@@ -77,14 +99,7 @@ internal fun parseAmazon(body: String, today: LocalDate): ShopTracking {
             if (e.location.isNullOrBlank()) message else "$message · ${e.location}",
         )
     }
-    // shortcut: only ORDERED and DELIVERED seen so far; other milestones count as in transit.
-    val status = when (state.progressTracker?.lastReachedMilestone) {
-        null -> ParcelStatus.UNKNOWN
-        "ORDERED" -> ParcelStatus.PRE_TRANSIT
-        "OUT_FOR_DELIVERY" -> ParcelStatus.OUT_FOR_DELIVERY
-        "DELIVERED" -> ParcelStatus.DELIVERED
-        else -> ParcelStatus.IN_TRANSIT
-    }
+    val status = amazonStatus(state.shortStatus, state.progressTracker?.lastReachedMilestone)
     val deliveredBy = page.carrier?.replace(Regex("^Delivery by ", RegexOption.IGNORE_CASE), "")
     val trackingId = state.trackingId?.ifBlank { null }?.uppercase()
     return ShopTracking(
@@ -128,6 +143,7 @@ class AmazonCarrier(private val webCapture: WebCapture, private val handoff: Lis
     override val brandColor = Color(0xFF232F3E) // "squid ink"; Amazon orange would clash with PostNL
 
     override val accountUrl = "https://www.amazon.nl/gp/css/order-history"
+    override val logoutUrl = "https://www.amazon.nl/gp/flex/sign-out.html?action=sign-out"
 
     override suspend fun track(trackingCode: String, postcode: String?): TrackUpdate {
         val orderId = trackingCode.substringBefore('/')

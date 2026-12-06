@@ -53,6 +53,17 @@ class AmazonParserTest {
     }
 
     @Test
+    fun detoursOverrideTheMilestone() {
+        assertEquals(ParcelStatus.IN_TRANSIT, amazonStatus("SHIPPED", "SHIPPED"))
+        assertEquals(ParcelStatus.IN_TRANSIT, amazonStatus("DELAYED", "SHIPPED"))
+        assertEquals(ParcelStatus.DELIVERY_FAILED, amazonStatus("DELIVERY_ATTEMPTED", "OUT_FOR_DELIVERY"))
+        assertEquals(ParcelStatus.AWAITING_PICKUP, amazonStatus("AVAILABLE_FOR_PICKUP", "OUT_FOR_DELIVERY"))
+        assertEquals(ParcelStatus.RETURNED, amazonStatus("RETURNED_TO_SELLER", "SHIPPED"))
+        assertEquals(ParcelStatus.CANCELLED, amazonStatus("CANCELLED", null))
+        assertEquals(ParcelStatus.UNKNOWN, amazonStatus(null, null))
+    }
+
+    @Test
     fun eventsFromLastYearAroundNewYear() {
         assertEquals("2026-12-30T19:27", amazonTimestamp("Wednesday, 30 December", "7:27 pm", LocalDate.of(2027, 1, 2)))
         assertEquals("2027-01-02T00:05", amazonTimestamp("Saturday, 2 January", "12:05 am", LocalDate.of(2027, 1, 2)))

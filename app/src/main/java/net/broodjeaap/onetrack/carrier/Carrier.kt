@@ -1,6 +1,7 @@
 package net.broodjeaap.onetrack.carrier
 
 import android.util.Log
+import android.webkit.CookieManager
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -60,6 +61,9 @@ interface Carrier {
     /** Page the user logs in on (in an in-app WebView); null = no account support. */
     val accountUrl: String? get() = null
 
+    /** The carrier's own sign-out endpoint, ending the session the login page started; set with [accountUrl]. */
+    val logoutUrl: String? get() = null
+
     /** Throws on failure; the message is shown to the user. */
     suspend fun track(trackingCode: String, postcode: String?): TrackUpdate
 
@@ -67,7 +71,7 @@ interface Carrier {
     suspend fun fetchAccountParcels(): List<AccountParcel> = error("$displayName has no account support")
 }
 
-class Carriers(webCapture: WebCapture) {
+class Carriers(private val webCapture: WebCapture) {
     private val postNl = PostNlCarrier(webCapture)
     private val dhl = DhlCarrier(webCapture)
     val all: List<Carrier> = listOf(
@@ -78,4 +82,10 @@ class Carriers(webCapture: WebCapture) {
     )
 
     fun byId(id: String): Carrier? = all.firstOrNull { it.id == id }
+
+    /** Logs out of [carrier] only: the other carriers' sessions share the WebView profile and stay. */
+    suspend fun logout(carrier: Carrier) {
+        webCapture.visit(requireNotNull(carrier.logoutUrl))
+        CookieManager.getInstance().flush()
+    }
 }

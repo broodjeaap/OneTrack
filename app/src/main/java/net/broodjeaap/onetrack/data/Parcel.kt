@@ -3,7 +3,17 @@ package net.broodjeaap.onetrack.data
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class ParcelStatus { UNKNOWN, PRE_TRANSIT, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED }
+enum class ParcelStatus {
+    UNKNOWN, PRE_TRANSIT, IN_TRANSIT, OUT_FOR_DELIVERY,
+    /** Waiting at a pickup point or locker. */
+    AWAITING_PICKUP,
+    /** Delivery attempted or held up; the carrier retries or sends it back. */
+    DELIVERY_FAILED,
+    DELIVERED, RETURNED, CANCELLED;
+
+    /** Nothing happens to the parcel anymore. */
+    val final: Boolean get() = this == DELIVERED || this == RETURNED || this == CANCELLED
+}
 
 /** [timestamp] is the raw ISO-8601 string as returned by the carrier. */
 @Serializable
@@ -41,5 +51,5 @@ data class Parcel(
         (this.carrierId == carrierId && trackingCode == code) || TrackingId(carrierId, code) in otherIds
 
     /** Still on its way: refreshed, and wakes the Eye (see [net.broodjeaap.onetrack.updateLauncherIcon]). */
-    val expected: Boolean get() = !archived && status != ParcelStatus.DELIVERED
+    val expected: Boolean get() = !archived && !status.final
 }

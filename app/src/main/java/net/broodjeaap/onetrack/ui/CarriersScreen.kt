@@ -1,7 +1,5 @@
 package net.broodjeaap.onetrack.ui
 
-import android.webkit.CookieManager
-import android.webkit.WebStorage
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,6 +23,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -38,6 +37,7 @@ import net.broodjeaap.onetrack.data.AccountState
 import net.broodjeaap.onetrack.refresh.DAILY_SYNC_HOUR
 import net.broodjeaap.onetrack.refresh.SYNC_WORK
 import net.broodjeaap.onetrack.refresh.syncAccountsNow
+import net.broodjeaap.onetrack.refresh.userError
 import net.broodjeaap.onetrack.refresh.workActive
 
 @Composable
@@ -52,6 +52,8 @@ fun CarriersScreen(app: OneTrackApp, onBack: () -> Unit, onLogin: (Carrier) -> U
     val accounts by app.accounts.accounts.collectAsState(initial = emptyMap())
     val syncing by remember { workActive(app, SYNC_WORK) }.collectAsState(initial = false)
     val scope = rememberCoroutineScope()
+    // Carrier id: null while logging out, else why it failed.
+    val logouts = remember { mutableStateMapOf<String, String?>() }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Carriers") }, navigationIcon = { BackButton(onBack) }) },
@@ -66,12 +68,20 @@ fun CarriersScreen(app: OneTrackApp, onBack: () -> Unit, onLogin: (Carrier) -> U
                     carrier = carrier,
                     state = accounts[carrier.id] ?: AccountState(),
                     checking = syncing,
+                    loggingOut = carrier.id in logouts && logouts[carrier.id] == null,
+                    logoutError = logouts[carrier.id],
                     onLogin = { onLogin(carrier) },
                     onLogout = {
-                        // shortcut: clears the web session of every carrier, not just this one; fine while PostNL is the only account carrier.
-                        CookieManager.getInstance().removeAllCookies(null)
-                        WebStorage.getInstance().deleteAllData()
-                        scope.launch { app.accounts.clear() }
+                        logouts[carrier.id] = null
+                        scope.launch {
+                            val error = userError("Timed out logging out") { app.carriers.logout(carrier) }
+                            if (error == null) {
+                                app.accounts.update(carrier.id) { it.copy(connected = false, lastError = null) }
+                                logouts.remove(carrier.id)
+                            } else {
+                                logouts[carrier.id] = error
+                            }
+                        }
                     },
                 )
             }
@@ -92,7 +102,15 @@ fun CarriersScreen(app: OneTrackApp, onBack: () -> Unit, onLogin: (Carrier) -> U
 }
 
 @Composable
-private fun CarrierCard(carrier: Carrier, state: AccountState, checking: Boolean, onLogin: () -> Unit, onLogout: () -> Unit) {
+private fun CarrierCard(
+    carrier: Carrier,
+    state: AccountState,
+    checking: Boolean,
+    loggingOut: Boolean,
+    logoutError: String?,
+    onLogin: () -> Unit,
+    onLogout: () -> Unit,
+) {
     BrandedCard(carrier.brandColor) {
         Text(carrier.displayName, style = MaterialTheme.typography.titleMedium, color = carrier.brandColor)
         if (carrier.accountUrl == null) {
@@ -106,9 +124,10 @@ private fun CarrierCard(carrier: Carrier, state: AccountState, checking: Boolean
         }
         state.lastSync?.let { Text("Last check: ${formatMillis(it)}", style = MaterialTheme.typography.bodySmall) }
         state.lastError?.let { Text("Last check failed: $it", color = MaterialTheme.colorScheme.error) }
+        logoutError?.let { Text("Log out failed: $it", color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onLogin) { Text(if (state.connected) "Open account" else "Log in") }
-            if (state.connected) TextButton(onClick = onLogout) { Text("Log out") }
+            if (state.connected) TextButton(onClick = onLogout, enabled = !loggingOut) { Text(if (loggingOut) "Logging out…" else "Log out") }
         }
     }
 }

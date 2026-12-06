@@ -110,6 +110,10 @@ class PostNlCarrier(private val webCapture: WebCapture) : Carrier {
 
     override val accountUrl = "https://jouw.postnl.nl/account/nl-NL/mijn-pakketten"
 
+    // What postnl.nl's own user menu opens: ends the login.postnl.nl (Auth0) session the account page logs in with.
+    override val logoutUrl =
+        "https://login.postnl.nl/oidc/logout?client_id=QialbvFQzamtg1oL3vWQCOQKVmq5tp5k&post_logout_redirect_uri=https%3A%2F%2Fwww.postnl.nl%2Fsignin"
+
     override suspend fun track(trackingCode: String, postcode: String?): TrackUpdate {
         requireNotNull(postcode) { "PostNL needs a postcode" }
         // shortcut: destination country fixed to NL; add a country field when a non-NL parcel shows up.

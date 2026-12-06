@@ -30,8 +30,4 @@ class AccountRepository(context: Context) {
     suspend fun update(carrierId: String, transform: (AccountState) -> AccountState) {
         store.updateData { it + (carrierId to transform(it[carrierId] ?: AccountState())) }
     }
-
-    suspend fun clear() {
-        store.updateData { emptyMap() }
-    }
 }
