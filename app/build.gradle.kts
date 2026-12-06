@@ -37,9 +37,10 @@ android {
         release {
             // Local release builds stay unsigned; CI provides the keystore via env.
             if (System.getenv("SIGNING_STORE_FILE") != null) signingConfig = signingConfigs.getByName("release")
+            // Whole-app R8. With packageScope limited to androidx/kotlin/kotlinx, R8 moved a subclass of a
+            // package-private kotlin.sequences class out of its package: the release build crashed on start.
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
     }
