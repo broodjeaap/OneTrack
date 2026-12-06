@@ -18,6 +18,10 @@ android {
         versionName = System.getenv("VERSION_NAME") ?: "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Set by GitHub Actions; builds without them never look for updates (data/Updater.kt).
+        buildConfigField("String", "GITHUB_REPOSITORY", "\"${providers.environmentVariable("GITHUB_REPOSITORY").getOrElse("")}\"")
+        buildConfigField("String", "COMMIT", "\"${providers.environmentVariable("GITHUB_SHA").getOrElse("")}\"")
     }
 
     signingConfigs {
@@ -44,6 +48,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }
