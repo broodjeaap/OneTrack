@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Active: gleaming Ring, the Eye wide open. Pupil is a cut-out so the monochrome icon keeps it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M54,28a26,26 0 1,1 0,52a26,26 0 1,1 0,-52z"
+        android:strokeWidth="5">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="80"
+                android:endY="80"
+                android:startX="28"
+                android:startY="28"
+                android:type="linear">
+                <item android:color="#FFFFE38A" android:offset="0" />
+                <item android:color="#FFE0A53A" android:offset="0.5" />
+                <item android:color="#FFFFD86B" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillType="evenOdd"
+        android:pathData="M33,54Q54,36 75,54Q54,72 33,54ZM54,46Q57.6,54 54,62Q50.4,54 54,46Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="54"
+                android:centerY="54"
+                android:gradientRadius="21"
+                android:type="radial">
+                <item android:color="#FFFFF4B0" android:offset="0" />
+                <item android:color="#FFFF9A1F" android:offset="0.45" />
+                <item android:color="#FFD4220A" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

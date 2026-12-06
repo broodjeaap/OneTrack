@@ -1,6 +1,7 @@
 package net.broodjeaap.onetrack.refresh
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -30,7 +31,7 @@ import net.broodjeaap.onetrack.OneTrackApp
 import net.broodjeaap.onetrack.R
 import net.broodjeaap.onetrack.carrier.TrackUpdate
 import net.broodjeaap.onetrack.data.Parcel
-import net.broodjeaap.onetrack.data.ParcelStatus
+import net.broodjeaap.onetrack.updateLauncherIcon
 import java.util.concurrent.TimeUnit
 
 const val CHANNEL_ID = "parcel_updates"
@@ -81,7 +82,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     override suspend fun doWork(): Result {
         val app = applicationContext as OneTrackApp
         val repository = app.repository
-        for (parcel in repository.parcels.first().filter { !it.archived && it.status != ParcelStatus.DELIVERED }) {
+        for (parcel in repository.parcels.first().filter { it.expected }) {
             val now = System.currentTimeMillis()
             val carrier = app.carriers.byId(parcel.carrierId)
             if (carrier == null) {
@@ -108,6 +109,9 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             }
             if (error != null) repository.update(parcel.id) { it.copy(lastError = error, lastChecked = now) }
         }
+        // While visible, MainActivity.onStop switches the icon instead.
+        val process = ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }
+        if (process.importance > ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) updateLauncherIcon(app, repository.parcels.first())
         return Result.success()
     }
 
@@ -115,7 +119,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         val ctx = applicationContext
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val notification = NotificationCompat.Builder(ctx, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_launcher_active_foreground)
             .setContentTitle(parcel.label ?: parcel.trackingCode)
             .setContentText(u.statusText)
             .setAutoCancel(true)

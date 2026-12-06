@@ -11,7 +11,6 @@
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.OneTrack">
         <activity
@@ -20,12 +19,31 @@
             android:label="@string/app_name"
             android:theme="@style/Theme.OneTrack"
             android:windowSoftInputMode="adjustResize">
+        </activity>
+        <!-- Two launcher entries for one activity; updateLauncherIcon (LauncherIcon.kt) enables one at a time. -->
+        <activity-alias
+            android:name=".LauncherIdle"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherActive"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_active"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
     </application>
 
 </manifest>

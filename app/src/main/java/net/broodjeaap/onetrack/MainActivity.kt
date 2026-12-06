@@ -12,6 +12,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import net.broodjeaap.onetrack.refresh.syncAccountsNow
 import net.broodjeaap.onetrack.ui.CarriersScreen
 import net.broodjeaap.onetrack.ui.LoginScreen
@@ -51,5 +54,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Adding, archiving or deleting parcels can change the icon; switch it once the app is out of sight. */
+    override fun onStop() {
+        super.onStop()
+        val app = application as OneTrackApp
+        lifecycleScope.launch { updateLauncherIcon(app, app.repository.parcels.first()) }
     }
 }

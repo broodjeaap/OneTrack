@@ -39,4 +39,7 @@ data class Parcel(
 ) {
     fun matches(carrierId: String, code: String): Boolean =
         (this.carrierId == carrierId && trackingCode == code) || TrackingId(carrierId, code) in otherIds
+
+    /** Still on its way: refreshed, and wakes the Eye (see [net.broodjeaap.onetrack.updateLauncherIcon]). */
+    val expected: Boolean get() = !archived && status != ParcelStatus.DELIVERED
 }
